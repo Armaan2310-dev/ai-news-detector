@@ -37,7 +37,7 @@ STOP_WORDS = set("""
  my nor of on once only or other our out over own same she should so some such than that the
  their them then there these they this those through to too under until up us very was we were
  what when where which while who whom why will with would you your
-""").split()
+""".split())
 
 app = Flask(__name__)
 app.config["MAX_CONTENT_LENGTH"] = 8 * 1024 * 1024
