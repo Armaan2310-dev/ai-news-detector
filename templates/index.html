@@ -3,148 +3,122 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <meta name="theme-color" content="#10152a" />
-  <meta name="description" content="Search current news coverage for a claim and review original article sources with a separate optional machine-learning estimate." />
-  <title>Fake News Detection — NLP Powered System</title>
+  <meta name="theme-color" content="#0b1020" />
+  <meta name="description" content="Review news claims against current coverage and published fact-checks." />
+  <title>Rekkod AI — News Evidence Review</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="{{ url_for('static', filename='dashboard.css') }}" />
-  <link rel="stylesheet" href="{{ url_for('static', filename='neon-dashboard.css') }}" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='dashboard.css') }}?v=2" />
 </head>
 <body>
-  <svg xmlns="http://www.w3.org/2000/svg" style="position:absolute;width:0;height:0;overflow:hidden" aria-hidden="true">
-    <symbol id="i-home" viewBox="0 0 24 24"><path d="m3 10 9-7 9 7v10h-6v-7H9v7H3z"/></symbol>
-    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.8" cy="10.8" r="7.2"/><path d="m16.3 16.3 4.5 4.5"/></symbol>
-    <symbol id="i-db" viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v6c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 11v7c0 1.7 3.6 3 8 3s8-1.3 8-3v-7"/></symbol>
-    <symbol id="i-layers" viewBox="0 0 24 24"><path d="m12 3 9 5-9 5-9-5zM3 12l9 5 9-5M3 16l9 5 9-5"/></symbol>
-    <symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 19V9m5 10V5m5 14v-7m5 7V3"/></symbol>
-    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
-    <symbol id="i-bookmark" viewBox="0 0 24 24"><path d="M6 3h12v18l-6-4-6 4z"/></symbol>
-    <symbol id="i-doc" viewBox="0 0 24 24"><path d="M6 3h9l5 5v13H6z"/><path d="M14 3v6h6M9 13h8M9 17h6"/></symbol>
-    <symbol id="i-settings" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a8 8 0 0 0 0-6l1.5-1.1-1.5-2.6-1.8.7a8 8 0 0 0-5.2-1.5L12 2H9l-.4 2.5a8 8 0 0 0-2.3 1.3l-2.2-.7-1.5 2.6L4.3 9a8 8 0 0 0 0 6l-1.7 1.1 1.5 2.6 2.2-.7a8 8 0 0 0 2.3 1.3L9 22h3l.4-2.5a8 8 0 0 0 5.2-1.5l1.8.7 1.5-2.6z"/></symbol>
-    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></symbol>
-    <symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20h4l11-11a2.8 2.8 0 0 0-4-4L4 16zM13.5 6.5l4 4M3 22h18"/></symbol>
-    <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.1 0l3-3A5 5 0 0 0 13 2.9l-1.7 1.7M14 11a5 5 0 0 0-7.1 0l-3 3A5 5 0 0 0 11 21.1l1.7-1.7"/></symbol>
-    <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 16V4m-5 5 5-5 5 5M4 15v5h16v-5"/></symbol>
-    <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></symbol>
-    <symbol id="i-warning" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></symbol>
-    <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></symbol>
-    <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></symbol>
-    <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m7 10 5 5 5-5"/></symbol>
-    <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6"/></symbol>
-    <symbol id="i-share" viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.7 10.7 6.6-4.4m-6.6 9.4 6.6 2.6"/></symbol>
-    <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 20h16"/></symbol>
-    <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14.9-3L3 11m0-6v6h6M4 13a8 8 0 0 0 14.9 3L21 13m0 6v-6h-6"/></symbol>
-    <symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9" r="1.5"/><path d="m21 15-5-5L5 20"/></symbol>
-    <symbol id="i-paper" viewBox="0 0 24 24"><path d="M6 3h9l5 5v13H6zM14 3v6h6M9 13h8M9 17h6"/></symbol>
-    <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 22s8-4 8-11V5l-8-3-8 3v6c0 7 8 11 8 11z"/><path d="m8.5 12 2.3 2.3 4.8-5"/></symbol>
-    <symbol id="i-bell" viewBox="0 0 24 24"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></symbol>
-    <symbol id="i-bolt" viewBox="0 0 24 24"><path d="m13 2-3 8h7L9 22l2-9H5z"/></symbol>
-  </svg>
   <header class="topbar">
-    <a class="brand" href="#dashboard" aria-label="Fake News Detection dashboard">
-      <span class="brand-mark" aria-hidden="true"><svg class="icon"><use href="#i-shield"/></svg></span>
-      <span><span class="brand-title">FakeNews<span class="brand-accent">Detect</span></span><span class="brand-subtitle">NLP Powered · News Verification</span></span>
+    <a class="brand" href="/" aria-label="Rekkod AI home">
+      <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24"><path d="M12 2.8 20 6v5.4c0 4.8-3.2 8.1-8 9.8-4.8-1.7-8-5-8-9.8V6z"/><path d="m8.4 12.1 2.3 2.3 4.8-5"/></svg>
+      </span>
+      <span class="brand-copy"><strong>REKKOD <i>AI</i></strong><small>NEWS EVIDENCE REVIEW</small></span>
     </a>
-    <nav class="top-nav" aria-label="Primary navigation">
-      <a class="active" href="#dashboard"><svg class="icon"><use href="#i-home"/></svg><span>Home</span></a>
-      <a href="#analyze"><svg class="icon"><use href="#i-search"/></svg><span>Analyze</span></a>
-      <a href="#recent-analyses"><svg class="icon"><use href="#i-db"/></svg><span>Datasets</span></a>
-      <a href="#model-insights"><svg class="icon"><use href="#i-settings"/></svg><span>Model</span></a>
-      <a href="#result-card"><svg class="icon"><use href="#i-doc"/></svg><span>Reports</span></a>
-      <a href="#about"><svg class="icon"><use href="#i-info"/></svg><span>About</span></a>
-    </nav>
-    <div class="top-actions">
-      <button class="icon-button notification-button" id="notificationButton" type="button" aria-label="Notifications" title="Notifications"><svg class="icon"><use href="#i-bell"/></svg><i></i></button>
-      <button class="icon-button" id="themeToggle" type="button" aria-label="Toggle color theme" title="Toggle color theme"><svg class="icon"><use href="#i-sun"/></svg></button>
-      <span class="top-divider"></span>
-      <button class="profile-button" type="button" title="Profile"><span class="profile-avatar"><svg class="icon"><use href="#i-user"/></svg></span><span>Ramachandran Yadav</span><svg class="icon"><use href="#i-chevron"/></svg></button>
+    <div class="topbar-right">
+      <span class="service-status"><span></span> Evidence search</span>
+      <div class="profile-chip" aria-label="Profile: ADMIN"><span class="profile-avatar">A</span><strong>ADMIN</strong></div>
     </div>
   </header>
-  <div class="app-shell">
-    <aside class="sidebar">
-      <nav class="side-nav" aria-label="Dashboard navigation">
-        <a class="side-link active" href="#analyze"><svg class="icon"><use href="#i-home"/></svg>Analyze News</a>
-        <a class="side-link" href="#analyze" title="This checker currently analyzes one claim at a time"><svg class="icon"><use href="#i-layers"/></svg>Batch Analysis</a>
-        <a class="side-link" href="#dataset-overview"><svg class="icon"><use href="#i-db"/></svg>Datasets</a>
-        <a class="side-link" href="#model-insights"><svg class="icon"><use href="#i-settings"/></svg>Model &amp; Training</a>
-        <a class="side-link" href="#result-card"><svg class="icon"><use href="#i-chart"/></svg>Reports</a>
-        <a class="side-link" href="#recent-analyses"><svg class="icon"><use href="#i-clock"/></svg>History</a>
-        <a class="side-link" href="#saved-results"><svg class="icon"><use href="#i-bookmark"/></svg>Saved Results</a>
-      </nav>
-      <div class="side-promo"><div class="promo-heading"><svg class="icon"><use href="#i-bolt"/></svg><span>AI-Powered<br/>News Verification</span></div><p>Review news claims against current coverage and an optional machine-learning estimate.</p><div class="promo-wave" aria-hidden="true"></div></div>
-    </aside>
-    <div class="page-content">
-      <section class="hero" id="dashboard" aria-labelledby="page-title">
-        <div class="hero-copy"><h1 id="page-title">Fake News <span>Detection System</span></h1><p>Review the authenticity of news articles using NLP and machine learning. Compare claims with current reporting and inspect the original sources.</p><div class="hero-tags"><span><i><svg class="icon"><use href="#i-bolt"/></svg></i><b>Fast &amp; Evidence-led<small>Current coverage search</small></b></span><span><i><svg class="icon"><use href="#i-layers"/></svg></i><b>Multi-Input<small>Text, URL, or image</small></b></span><span><i><svg class="icon"><use href="#i-shield"/></svg></i><b>Clear Results<small>Sources and model estimate</small></b></span></div></div>
-        <svg class="hero-art" viewBox="0 0 550 220" role="img" aria-label="Real and fake news articles being reviewed">
-          <defs><linearGradient id="paperGreen" x2="1"><stop stop-color="#d5fff0"/><stop offset="1" stop-color="#a7f0d8"/></linearGradient><linearGradient id="paperRed" x2="1"><stop stop-color="#ffe6eb"/><stop offset="1" stop-color="#f6b9d6"/></linearGradient><linearGradient id="glass"><stop stop-color="#56caff" stop-opacity=".5"/><stop offset="1" stop-color="#835eff" stop-opacity=".45"/></linearGradient><filter id="shadow"><feDropShadow dx="0" dy="8" stdDeviation="8" flood-color="#03061c" flood-opacity=".55"/></filter></defs>
-          <g filter="url(#shadow)" transform="rotate(-8 185 105)"><rect x="62" y="25" width="190" height="150" rx="9" fill="url(#paperGreen)"/><rect x="72" y="35" width="170" height="24" rx="4" fill="#f2fff9"/><text x="82" y="53" fill="#102a36" font-family="Arial" font-weight="800" font-size="17">REAL NEWS</text><circle cx="224" cy="47" r="10" fill="#24a568"/><path d="m219 47 4 4 7-8" fill="none" stroke="white" stroke-width="2.5"/><rect x="75" y="70" width="76" height="43" rx="4" fill="#526d94"/><rect x="158" y="70" width="77" height="8" rx="3" fill="#64718f"/><rect x="158" y="84" width="68" height="5" rx="2" fill="#8794ad"/><rect x="158" y="94" width="73" height="5" rx="2" fill="#8794ad"/><rect x="75" y="121" width="160" height="5" rx="2" fill="#8694a8"/><rect x="75" y="132" width="146" height="5" rx="2" fill="#a2adbd"/><rect x="75" y="143" width="154" height="5" rx="2" fill="#a2adbd"/></g>
-          <g filter="url(#shadow)" transform="rotate(6 374 107)"><rect x="276" y="40" width="204" height="145" rx="9" fill="#a58bff"/><rect x="286" y="30" width="196" height="145" rx="9" fill="url(#paperRed)"/><rect x="296" y="40" width="176" height="24" rx="4" fill="#fff8fc"/><text x="305" y="58" fill="#47162b" font-family="Arial" font-weight="800" font-size="16">FAKE NEWS</text><circle cx="454" cy="52" r="10" fill="#dc3a4b"/><path d="m450 48 8 8m0-8-8 8" fill="none" stroke="white" stroke-width="2.5"/><rect x="299" y="74" width="76" height="40" rx="4" fill="#606281"/><rect x="382" y="74" width="80" height="7" rx="3" fill="#756f8c"/><rect x="382" y="87" width="69" height="5" rx="2" fill="#a3a0b4"/><rect x="382" y="98" width="74" height="5" rx="2" fill="#a3a0b4"/><rect x="299" y="123" width="159" height="5" rx="2" fill="#9792a8"/><rect x="299" y="134" width="150" height="5" rx="2" fill="#ada8ba"/></g>
-          <circle cx="285" cy="113" r="48" fill="url(#glass)" stroke="#766cff" stroke-width="6"/><circle cx="285" cy="113" r="40" fill="#17286344" stroke="#d0d5ff" stroke-opacity=".6" stroke-width="2"/><path d="m319 149 54 57" stroke="#8589ff" stroke-width="18" stroke-linecap="round"/><path d="m322 151 49 52" stroke="#171a4e" stroke-width="9" stroke-linecap="round"/><path d="M15 191c73-51 113-5 191-39s111-89 193-41 99 50 146-6M4 208c88-45 123 5 216-28s110-77 187-33 96 45 145-8" fill="none" stroke="#31cbee" stroke-opacity=".55" stroke-width="2"/>
-        </svg>
-      </section>
-      <main class="dashboard-area"><div class="dashboard-grid">
-        <div class="main-column">
-          <section class="card analyzer-card" id="analyze" aria-label="Analyze news claim">
-            <div class="card-heading"><span class="heading-icon"><svg class="icon"><use href="#i-doc"/></svg></span><div><h2>Analyze News</h2><p>Enter a claim, search terms, or a screenshot to review related news coverage.</p></div></div>
-            <div class="analyzer-form">
-              <div class="mode-tabs" role="tablist" aria-label="Analysis input type">
-                <button class="mode-tab active" type="button" role="tab" aria-selected="true" aria-controls="textPanel" data-mode="text"><svg class="icon"><use href="#i-edit"/></svg>Text Input</button>
-                <button class="mode-tab" type="button" role="tab" aria-selected="false" aria-controls="urlPanel" data-mode="url"><svg class="icon"><use href="#i-link"/></svg>URL Analysis</button>
-                <button class="mode-tab" type="button" role="tab" aria-selected="false" aria-controls="imagePanel" data-mode="image"><svg class="icon"><use href="#i-upload"/></svg>Upload File</button>
-              </div>
-              <div class="mode-panel input-panel" id="textPanel" role="tabpanel"><label class="sr-only" for="newsText">News claim or headline</label><textarea id="newsText" maxlength="20000" placeholder="Paste the news article, headline, or claim you want to check…" aria-describedby="inputHelp"></textarea><div class="input-help" id="inputHelp"><span>Use a specific claim or headline for relevant coverage.</span><span id="charCount">0 / 20,000</span></div></div>
-              <div class="mode-panel input-panel" id="urlPanel" role="tabpanel" hidden><label class="sr-only" for="urlText">News article URL</label><input id="urlText" type="url" placeholder="https://example.com/news/article-title" autocomplete="url"/><label class="sr-only" for="urlKeywords">Headline or extra search terms</label><input id="urlKeywords" type="text" placeholder="Optional: add the headline or key terms" style="margin-top:9px"/><p class="mode-explainer">The page itself is not downloaded. Words from the URL and headline are used to search for related coverage.</p></div>
-              <div class="mode-panel input-panel" id="imagePanel" role="tabpanel" hidden><div class="dropzone"><div class="drop-copy"><span class="drop-icon"><svg class="icon"><use href="#i-image"/></svg></span><div><p class="drop-title">Upload a news screenshot</p><p class="drop-subtitle">JPG, PNG, or WebP · up to 5 MB · OCR text is searched</p></div></div><input id="fileInput" type="file" accept="image/png,image/jpeg,image/webp"/><button class="file-button" id="chooseImage" type="button">Choose file</button></div><div class="preview" id="preview"><img id="previewImg" alt="Selected screenshot preview"/><span class="preview-name" id="previewName"></span><button class="remove-button" id="removeImage" type="button">Remove</button></div><label class="sr-only" for="newsTextImage">Optional claim text</label><textarea id="newsTextImage" maxlength="20000" placeholder="Optional: add a claim or headline to search with the screenshot…" style="min-height:68px;margin-top:10px"></textarea></div>
-              <div class="form-bottom"><label class="model-control" for="modelSelect">Model<select id="modelSelect"><option>NewsAPI + TF-IDF / Naive Bayes estimate</option></select></label><div class="form-controls"><button class="clear-button" id="clearForm" type="button"><svg class="icon"><use href="#i-refresh"/></svg>Clear</button><button class="submit-button" id="analyzeBtn" type="button"><span class="spinner" id="spinner" aria-hidden="true"></span><svg class="icon" id="searchIcon"><use href="#i-search"/></svg><span id="buttonLabel">Analyze News</span></button></div></div>
-              <p class="error" id="errorMessage" role="alert"></p>
-            </div>
-          </section>
-          <section class="card result-card" id="result-card" aria-live="polite" aria-busy="false">
-            <div class="result-card-heading"><span class="heading-icon"><svg class="icon"><use href="#i-check"/></svg></span><div><h2>Result</h2><p>Evidence summary, related reporting, and a separate model estimate.</p></div><span class="result-status" id="resultStatus">Ready</span></div>
-            <div class="result-empty" id="resultEmpty"><svg class="icon"><use href="#i-search"/></svg><div><strong id="placeholderTitle">Ready to review a claim</strong><p id="placeholderCopy">Submit a claim to search current articles. Related coverage is evidence to inspect, not proof of truth or falsity.</p></div></div>
-            <div class="result-content" id="resultContent">
-              <div class="result-head"><div><p class="result-kicker">NEWS EVIDENCE REVIEW</p><h3 id="verdictText">Inconclusive</h3></div><span class="result-count" id="articleCount">0 matching articles</span></div>
-              <div class="result-body"><p class="result-summary" id="evidenceSummary"></p><div class="truth-note"><svg class="icon"><use href="#i-warning"/></svg><span>Related coverage does not confirm or refute a claim on its own. Open the sources and compare their reporting.</span></div>
-                <p class="secondary-estimate" id="classifierEstimate"></p><div class="confidence-box" id="confidenceBox"><div class="confidence-head"><span id="confidenceLabel">Separate model estimate</span><span id="confidenceValue"></span></div><div class="confidence-track"><div class="confidence-fill" id="confidenceFill"></div></div></div>
-                <details class="ocr-details" id="ocrDetails"><summary>View text read from the screenshot</summary><p id="ocrText"></p></details>
-                <div class="articles-heading"><h3>Related coverage</h3><span id="showingCount"></span></div><div class="article-list" id="articleList"></div>
-                <div class="result-actions"><button class="result-action primary" id="saveResult" type="button"><svg class="icon"><use href="#i-bookmark"/></svg>Save Result</button><button class="result-action" id="downloadReport" type="button"><svg class="icon"><use href="#i-download"/></svg>Generate Report</button><button class="result-action" id="shareResult" type="button"><svg class="icon"><use href="#i-share"/></svg>Share</button><button class="result-action" id="analyzeAnother" type="button"><svg class="icon"><use href="#i-refresh"/></svg>Analyze Another</button></div>
-              </div>
-            </div>
-          </section>
-          <section class="card recent-card" id="saved-results"><div class="side-card-heading"><svg class="icon"><use href="#i-bookmark"/></svg><h2>Saved Results</h2></div><div class="recent-list" id="savedList"><p class="recent-empty">Save a result to keep it in this browser.</p></div></section>
+
+  <main class="page-shell">
+    <section class="hero">
+      <div class="hero-copy">
+        <p class="eyebrow"><span></span> Check the claim, inspect the sources</p>
+        <h1>Good questions.<br /><span>Better evidence.</span></h1>
+        <p class="hero-description">Search current reporting and published fact-checks. See what matches, where it comes from, and what still needs a human review.</p>
+      </div>
+      <div class="hero-orbit" aria-hidden="true">
+        <span class="orbit orbit-one"></span><span class="orbit orbit-two"></span>
+        <span class="orbit-core"><svg viewBox="0 0 24 24"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 4.5 4.5M8 11h5M10.5 8.5v5"/></svg></span>
+        <span class="orbit-dot dot-one"></span><span class="orbit-dot dot-two"></span>
+      </div>
+    </section>
+
+    <section class="workspace" id="analyze" aria-labelledby="analyzer-title">
+      <div class="section-heading">
+        <div><p class="eyebrow">START A REVIEW</p><h2 id="analyzer-title">What would you like to check?</h2></div>
+        <span class="privacy-note"><svg viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg> Your API key stays on the server</span>
+      </div>
+
+      <form id="analyzerForm" novalidate>
+        <div class="mode-tabs" role="tablist" aria-label="Choose input type">
+          <button class="mode-tab active" type="button" role="tab" aria-selected="true" aria-controls="textPanel" data-mode="text"><span class="tab-icon">Aa</span>Claim or headline</button>
+          <button class="mode-tab" type="button" role="tab" aria-selected="false" aria-controls="urlPanel" data-mode="url"><svg viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.1 0l3-3A5 5 0 0 0 13 2.9l-1.7 1.7M14 11a5 5 0 0 0-7.1 0l-3 3A5 5 0 0 0 11 21.1l1.7-1.7"/></svg>Article link</button>
+          <button class="mode-tab" type="button" role="tab" aria-selected="false" aria-controls="imagePanel" data-mode="image"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9" r="1.5"/><path d="m21 15-5-5L5 20"/></svg>Screenshot</button>
         </div>
-        <aside class="side-column">
-          <section class="card overview-card performance-card" id="model-insights">
-            <div class="side-card-heading performance-heading"><div><svg class="icon"><use href="#i-chart"/></svg><h2>Model Performance</h2></div><a class="view-all" href="#about">Details <svg class="icon"><use href="#i-arrow"/></svg></a></div>
-            <div class="metric-grid">
-              <div class="metric-tile metric-blue"><span>Accuracy</span><strong>—</strong></div>
-              <div class="metric-tile metric-green"><span>Precision</span><strong>—</strong></div>
-              <div class="metric-tile metric-purple"><span>Recall</span><strong>—</strong></div>
-              <div class="metric-tile metric-amber"><span>F1-Score</span><strong>—</strong></div>
-            </div>
-            <p class="overview-footnote">Validation metrics have not been reported for this model.</p>
-          </section>
-          <section class="card recent-card" id="recent-analyses"><div class="side-card-heading recent-heading"><div><svg class="icon"><use href="#i-clock"/></svg><h2>Recent Analyses</h2></div><a class="view-all" href="#recent-analyses">View All <svg class="icon"><use href="#i-arrow"/></svg></a></div><div class="recent-list" id="recentAnalysisList"><p class="recent-empty">Completed analyses appear here during this session.</p></div></section>
-          <section class="card overview-card dataset-card" id="dataset-overview">
-            <div class="side-card-heading recent-heading"><div><svg class="icon"><use href="#i-db"/></svg><h2>Dataset Overview</h2></div><a class="view-all" href="#about">Details <svg class="icon"><use href="#i-arrow"/></svg></a></div>
-            <div class="dataset-grid">
-              <div class="dataset-tile"><svg class="icon"><use href="#i-paper"/></svg><strong>—</strong><span>Training articles</span></div>
-              <div class="dataset-tile dataset-real"><svg class="icon"><use href="#i-check"/></svg><strong>Real</strong><span>Class label</span></div>
-              <div class="dataset-tile dataset-fake"><svg class="icon"><use href="#i-warning"/></svg><strong>Fake</strong><span>Class label</span></div>
-            </div>
-            <p class="overview-footnote">Dataset totals are not available in this app deployment.</p>
-          </section>
-          <section class="card research-card" id="about"><div class="side-card-heading"><svg class="icon"><use href="#i-info"/></svg><h2>About this checker</h2></div><p>NewsAPI searches for related articles. A text classifier may offer an additional estimate, but neither is a verified fact-check. Review the original sources.</p></section>
-        </aside>
-      </div></main>
-      <footer class="site-footer"><strong>FakeNewsDetect</strong> · Search current coverage. Review original sources.</footer>
-    </div>
-  </div>
+
+        <div class="mode-panel input-panel" id="textPanel" role="tabpanel">
+          <label class="sr-only" for="newsText">Claim or headline</label>
+          <textarea id="newsText" maxlength="20000" placeholder="Paste a claim or headline — for example, “The central bank announced a new rate today.”" aria-describedby="textHelp"></textarea>
+          <div class="input-meta" id="textHelp"><span>Specific names, dates, and places help find closer matches.</span><span id="charCount">0 / 20,000</span></div>
+        </div>
+
+        <div class="mode-panel input-panel" id="urlPanel" role="tabpanel" hidden>
+          <label class="sr-only" for="urlText">Article URL</label>
+          <input id="urlText" type="url" placeholder="https://example.com/news/story" autocomplete="url" />
+          <label class="sr-only" for="urlKeywords">Headline or key details</label>
+          <input id="urlKeywords" type="text" placeholder="Add the headline or a key detail for a better search" />
+          <p class="mode-note">The article is not downloaded. The link’s text and any details you add are used to find related coverage.</p>
+        </div>
+
+        <div class="mode-panel input-panel" id="imagePanel" role="tabpanel" hidden>
+          <div class="upload-row">
+            <div class="upload-icon"><svg viewBox="0 0 24 24"><path d="M12 16V4m-5 5 5-5 5 5M4 15v5h16v-5"/></svg></div>
+            <div class="upload-copy"><strong>Choose a news screenshot</strong><span>PNG, JPG, or WebP · up to 5 MB · text is read with OCR</span></div>
+            <input id="fileInput" type="file" accept="image/png,image/jpeg,image/webp" />
+            <button class="secondary-button" id="chooseImage" type="button">Choose image</button>
+          </div>
+          <div class="preview" id="preview"><img id="previewImg" alt="Selected screenshot preview" /><span class="preview-name" id="previewName"></span><button class="text-button" id="removeImage" type="button">Remove</button></div>
+          <label class="sr-only" for="newsTextImage">Optional claim or headline</label>
+          <textarea id="newsTextImage" maxlength="20000" placeholder="Add a claim or headline to search alongside the screenshot…"></textarea>
+        </div>
+
+        <div class="form-bottom">
+          <p class="search-note"><svg viewBox="0 0 24 24"><circle cx="10.8" cy="10.8" r="7.2"/><path d="m16.3 16.3 4.5 4.5"/></svg> Compare topic matches, publisher variety, dates, and existing fact-checks</p>
+          <div class="form-actions">
+            <button class="text-button" id="clearForm" type="button">Clear</button>
+            <button class="primary-button" id="analyzeBtn" type="submit"><span class="spinner" id="spinner" aria-hidden="true"></span><svg id="searchIcon" viewBox="0 0 24 24"><circle cx="10.8" cy="10.8" r="7.2"/><path d="m16.3 16.3 4.5 4.5"/></svg><span id="buttonLabel">Review evidence</span></button>
+          </div>
+        </div>
+        <p class="error" id="errorMessage" role="alert"></p>
+      </form>
+    </section>
+
+    <section class="results" id="result-card" aria-live="polite" aria-busy="false" hidden>
+      <div class="results-heading"><div><p class="eyebrow">YOUR REVIEW</p><h2>Evidence snapshot</h2></div><span class="result-status" id="resultStatus">Complete</span></div>
+      <div class="assessment">
+        <div class="assessment-icon"><svg viewBox="0 0 24 24"><path d="M12 3 3.7 18a1.6 1.6 0 0 0 1.4 2.4h13.8a1.6 1.6 0 0 0 1.4-2.4L12 3z"/><path d="M12 9v4M12 16.5h.01"/></svg></div>
+        <div class="assessment-copy"><p class="eyebrow">AUTOMATED VERDICT</p><h3 id="verdictText">Inconclusive</h3><p id="evidenceSummary"></p></div>
+        <span class="verdict-pill">Human review needed</span>
+      </div>
+
+      <div class="signal-grid">
+        <article class="signal-card"><span>Search results</span><strong id="totalMatches">—</strong><small>for this topic query</small></article>
+        <article class="signal-card"><span>Publishers</span><strong id="publisherCount">—</strong><small>among results shown</small></article>
+        <article class="signal-card"><span>Recent coverage</span><strong id="recentCoverage">—</strong><small>published in 30 days</small></article>
+        <article class="signal-card"><span>Fact-check wording</span><strong id="factCheckWording">—</strong><small>in article headlines or summaries</small></article>
+      </div>
+
+      <div class="search-transparency"><span>Search terms</span><div id="searchTerms"></div></div>
+      <div class="method-grid">
+        <section class="method-card fact-check-method"><div class="method-heading"><span class="method-icon">✓</span><div><h3>Published fact-checks</h3><p id="factCheckStatus">Checking known reviews</p></div></div><div class="fact-check-list" id="factCheckList"></div></section>
+        <section class="method-card model-method"><div class="method-heading"><span class="method-icon">ML</span><div><h3>Text-pattern signal</h3><p>Legacy model · low-weight clue</p></div></div><p class="model-signal" id="modelSignal">No model signal available.</p><p class="method-disclaimer">This model learned patterns from older articles. It cannot verify a specific claim.</p></section>
+      </div>
+
+      <details class="how-it-works" id="ocrDetails" hidden><summary>Text read from the screenshot</summary><p id="ocrText"></p></details>
+      <section class="coverage-section"><div class="coverage-heading"><div><p class="eyebrow">SOURCE REVIEW</p><h3>Related coverage</h3></div><span id="showingCount"></span></div><div class="article-list" id="articleList"></div></section>
+      <details class="how-it-works"><summary>How to read this review</summary><p>News search finds related reporting, not proof. Publisher count and dates describe the results returned, and keyword overlap is only a relevance clue. Existing fact-check ratings belong to their publishers; compare the exact claim and review date before drawing a conclusion.</p></details>
+      <div class="results-actions"><button class="secondary-button" id="copySummary" type="button">Copy review summary</button><button class="text-button" id="analyzeAnother" type="button">Check another claim</button></div>
+    </section>
+
+    <footer class="page-footer"><span>REKKOD AI</span><p>Evidence can inform a decision; it cannot replace careful source review.</p></footer>
+  </main>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
-  <script src="{{ url_for('static', filename='dashboard.js') }}" defer></script>
+  <script src="{{ url_for('static', filename='dashboard.js') }}?v=2" defer></script>
 </body>
 </html>

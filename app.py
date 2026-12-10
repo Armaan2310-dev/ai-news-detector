@@ -6,6 +6,10 @@ import io
 import logging
 import os
 import pickle
+import re
+import unicodedata
+from collections import Counter
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import pytesseract
@@ -18,6 +22,22 @@ BASE_DIR = Path(__file__).resolve().parent
 MAX_IMAGE_BYTES = 5 * 1024 * 1024
 MAX_TEXT_LENGTH = 20_000
 NEWS_API_URL = "https://newsapi.org/v2/everything"
+FACT_CHECK_API_URL = "https://factchecktools.googleapis.com/v1alpha1/claims:search"
+TOKEN_RE = re.compile(r"[^\W_]+(?:['’][^\W_]+)?", re.UNICODE)
+NAME_PHRASE_RE = re.compile(r"\b[A-Z][A-Za-z0-9’'-]*(?:\s+[A-Z][A-Za-z0-9’'-]*){1,3}\b")
+FACT_CHECK_CUE_RE = re.compile(
+    r"\b(fact[ -]?check(?:ed|ing)?|debunk(?:ed|s)?|false claim|misleading claim|"
+    r"not true|no evidence|fabricat(?:ed|ion))\b",
+    re.IGNORECASE,
+)
+STOP_WORDS = set("""
+ a about after again against all also am an and any are as at be because been before being
+ between both but by can could did do does doing down during each few for from further had
+ has have having he her here hers him his how i if in into is it its itself just me more most
+ my nor of on once only or other our out over own same she should so some such than that the
+ their them then there these they this those through to too under until up us very was we were
+ what when where which while who whom why will with would you your
+""").split()
 
 app = Flask(__name__)
 app.config["MAX_CONTENT_LENGTH"] = 8 * 1024 * 1024
@@ -90,42 +110,256 @@ class NewsAPIError(Exception):
     """Raised when a mandatory NewsAPI search cannot be completed."""
 
 
-def search_newsapi(query):
+def _normalized_tokens(text):
+    normalized = unicodedata.normalize("NFKC", text or "")
+    return [(match.group(), match.group().lower().replace("’", "'")) for match in TOKEN_RE.finditer(normalized)]
+
+
+def claim_terms(text, limit=8):
+    """Keep a small set of distinctive words instead of querying with a full article."""
+    token_rows = _normalized_tokens(text)
+    counts = Counter(normalized for _, normalized in token_rows)
+    first_position = {}
+    original_form = {}
+    for index, (original, normalized) in enumerate(token_rows):
+        first_position.setdefault(normalized, index)
+        original_form.setdefault(normalized, original)
+
+    scores = {}
+    for word, count in counts.items():
+        if word in STOP_WORDS or (len(word) < 3 and not word.isdigit()):
+            continue
+        score = 1 + min(len(word), 14) / 14
+        score += min(max(count - 1, 0), 2) * 0.55
+        if original_form[word][:1].isupper():
+            score += 0.35
+        if any(character.isdigit() for character in word):
+            score += 0.25
+        scores[word] = score
+
+    ranked = sorted(scores, key=lambda word: (-scores[word], first_position[word]))[:limit]
+    return sorted(ranked, key=lambda word: first_position[word])
+
+
+def build_search_query(text, terms=None):
+    """Anchor the search on a name or topic and allow wording to vary."""
+    terms = terms or claim_terms(text)
+    if not terms:
+        return unicodedata.normalize("NFKC", text or "").strip()[:300]
+
+    phrases = []
+    for match in NAME_PHRASE_RE.finditer(unicodedata.normalize("NFKC", text or "")):
+        phrase = " ".join(match.group(0).split())
+        phrase_words = [word.lower().replace("’", "'") for word in TOKEN_RE.findall(phrase)]
+        if phrase_words and phrase_words[0] in {"the", "a", "an"}:
+            phrase = " ".join(phrase.split()[1:])
+            phrase_words = phrase_words[1:]
+        if len(phrase_words) >= 2 and phrase_words[0] not in STOP_WORDS:
+            phrases.append((phrase, set(phrase_words)))
+
+    if phrases:
+        phrases.sort(key=lambda item: sum(item[1].intersection(terms)), reverse=True)
+        phrase, phrase_words = phrases[0]
+        alternatives = [word for word in terms if word not in phrase_words][:4]
+        if alternatives:
+            return f'"{phrase}" AND ({" OR ".join(alternatives)})'[:500]
+        return f'"{phrase}"'[:500]
+
+    anchor = max(terms, key=lambda word: (len(word), word.isdigit()))
+    alternatives = [word for word in terms if word != anchor][:5]
+    if alternatives:
+        return f'{anchor} AND ({" OR ".join(alternatives)})'[:500]
+    return anchor[:500]
+
+
+def _word_set(text):
+    return {
+        word for _, word in _normalized_tokens(text)
+        if word not in STOP_WORDS and (len(word) >= 3 or word.isdigit())
+    }
+
+
+def _match_strength(title, description, terms):
+    if not terms:
+        return 0, "Limited topic overlap", []
+    title_matches = _word_set(title).intersection(terms)
+    description_matches = _word_set(description).intersection(terms)
+    matched = title_matches | description_matches
+    score = min((0.72 * len(title_matches) + 0.28 * len(description_matches)) / len(terms), 1.0)
+    if score >= 0.52 and len(matched) >= min(2, len(terms)):
+        label = "Strong topic overlap"
+    elif score >= 0.24:
+        label = "Some topic overlap"
+    else:
+        label = "Limited topic overlap"
+    return round(score * 100), label, sorted(matched)[:5]
+
+
+def _clean_article(article, terms):
+    title = str(article.get("title") or "Untitled article")[:300]
+    description = str(article.get("description") or "")[:900]
+    source_data = article.get("source") or {}
+    source = str(source_data.get("name") or "Unknown publisher")[:120]
+    url = article.get("url") or ""
+    if not isinstance(url, str) or not url.startswith(("https://", "http://")):
+        return None
+    score, label, matched_terms = _match_strength(title, description, terms)
+    return {
+        "title": title,
+        "description": description,
+        "source": source,
+        "published_at": str(article.get("publishedAt") or "")[:40],
+        "url": url,
+        "match_score": score,
+        "match_label": label,
+        "matched_terms": matched_terms,
+        "fact_check_coverage": bool(FACT_CHECK_CUE_RE.search(f"{title} {description}")),
+    }
+
+
+def search_newsapi(text):
     api_key = os.getenv("NEWSAPI_KEY", "").strip()
     if not api_key:
-        raise NewsAPIError("NewsAPI is required but NEWSAPI_KEY is not configured on the server.")
+        raise NewsAPIError("NEWSAPI_KEY is not configured on the server.")
+
+    terms = claim_terms(text)
+    query = build_search_query(text, terms)
 
     try:
         response = requests.get(
             NEWS_API_URL,
-            params={"q": query[:500], "pageSize": 5, "sortBy": "relevancy"},
+            params={"q": query, "pageSize": 10, "sortBy": "relevancy"},
             headers={"X-Api-Key": api_key},
             timeout=15,
         )
-        response.raise_for_status()
         payload = response.json()
-        if payload.get("status") != "ok":
-            code = payload.get("code", "unknown")
+        if not isinstance(payload, dict):
+            raise NewsAPIError("NewsAPI returned an unexpected response.")
+        if response.status_code >= 400 or payload.get("status") != "ok":
+            code = payload.get("code", f"http_{response.status_code}")
             message = payload.get("message", "NewsAPI returned an error.")
-            raise NewsAPIError(f"NewsAPI error ({code}): {message}")
+            raise NewsAPIError(f"NewsAPI search failed ({code}): {message}")
 
-        articles = [
-            {
-                "title": article.get("title") or "Untitled article",
-                "description": article.get("description") or "",
-                "source": (article.get("source") or {}).get("name") or "Unknown source",
-                "published_at": article.get("publishedAt") or "",
-                "url": article.get("url", ""),
-            }
-            for article in payload.get("articles", [])[:5]
-            if article.get("url", "").startswith(("https://", "http://"))
-        ]
-        return int(payload.get("totalResults", len(articles))), articles
+        articles = []
+        for article in (payload.get("articles") or [])[:10]:
+            if isinstance(article, dict):
+                cleaned = _clean_article(article, terms)
+                if cleaned:
+                    articles.append(cleaned)
+        articles.sort(key=lambda article: article["match_score"], reverse=True)
+        try:
+            total_results = max(0, int(payload.get("totalResults", len(articles))))
+        except (TypeError, ValueError):
+            total_results = len(articles)
+        return query, terms, total_results, articles
     except NewsAPIError:
         raise
     except (requests.RequestException, ValueError, TypeError) as exc:
-        app.logger.warning("Required NewsAPI search failed: %s", exc)
+        app.logger.warning("Required NewsAPI search failed (%s)", type(exc).__name__)
         raise NewsAPIError("NewsAPI could not be reached. Check the key, plan, and service logs.") from exc
+
+
+def search_fact_checks(text, terms):
+    """Optionally search published ClaimReview articles through Google's API."""
+    api_key = os.getenv("FACTCHECK_API_KEY", "").strip()
+    result = {"configured": bool(api_key), "available": False, "reviews": []}
+    if not api_key:
+        return result
+
+    query = " ".join(terms) if terms else text[:300]
+    try:
+        response = requests.get(
+            FACT_CHECK_API_URL,
+            params={"query": query[:300], "pageSize": 5, "key": api_key},
+            timeout=12,
+        )
+        response.raise_for_status()
+        payload = response.json()
+    except (requests.RequestException, ValueError, TypeError) as exc:
+        # Do not log the request URL: this API key is passed in a query parameter.
+        app.logger.warning("Optional fact-check search failed (%s)", type(exc).__name__)
+        return result
+
+    if not isinstance(payload, dict):
+        return result
+    result["available"] = True
+    seen_urls = set()
+    for claim in payload.get("claims") or []:
+        if not isinstance(claim, dict):
+            continue
+        claim_text = str(claim.get("text") or "")[:500]
+        claim_score, claim_label, matched_terms = _match_strength(claim_text, "", terms)
+        if terms and claim_score < 12:
+            continue
+        for review in claim.get("claimReview") or []:
+            if not isinstance(review, dict):
+                continue
+            url = review.get("url") or ""
+            if not isinstance(url, str) or not url.startswith(("https://", "http://")) or url in seen_urls:
+                continue
+            seen_urls.add(url)
+            publisher = review.get("publisher") or {}
+            if not isinstance(publisher, dict):
+                publisher = {}
+            result["reviews"].append(
+                {
+                    "claim_text": claim_text,
+                    "title": str(review.get("title") or "Open fact-check review")[:300],
+                    "publisher": str(publisher.get("name") or "Fact-check publisher")[:120],
+                    "rating": str(review.get("textualRating") or "Rating not supplied")[:120],
+                    "review_date": str(review.get("reviewDate") or "")[:40],
+                    "url": url,
+                    "match_score": claim_score,
+                    "match_label": claim_label,
+                    "matched_terms": matched_terms,
+                }
+            )
+    result["reviews"] = result["reviews"][:5]
+    return result
+
+
+def classifier_signal(text):
+    """Return a training-corpus pattern hint, never a truth verdict or probability."""
+    if model is None or vectorizer is None:
+        return None
+    try:
+        transformed = vectorizer.transform([text])
+        prediction = int(model.predict(transformed)[0])
+        label = "real-labeled" if prediction == 1 else "fake-labeled"
+        return f"The wording resembles {label} training examples."
+    except Exception:
+        app.logger.exception("Secondary text-pattern signal failed")
+        return None
+
+
+def summarize_coverage(total_results, articles):
+    publishers = {article["source"].strip().casefold() for article in articles if article["source"].strip()}
+    cutoff = datetime.now(timezone.utc) - timedelta(days=30)
+    recent_count = 0
+    for article in articles:
+        published_at = article.get("published_at") or ""
+        try:
+            published = datetime.fromisoformat(published_at.replace("Z", "+00:00")).astimezone(timezone.utc)
+        except (TypeError, ValueError):
+            continue
+        recent_count += published >= cutoff
+
+    coverage = {
+        "total_results": total_results,
+        "articles_shown": len(articles),
+        "publisher_count": len(publishers),
+        "recent_count": recent_count,
+        "strong_match_count": sum(article["match_score"] >= 52 for article in articles),
+        "fact_check_wording_count": sum(article["fact_check_coverage"] for article in articles),
+    }
+    if total_results:
+        coverage["summary"] = (
+            f"NewsAPI returned {total_results:,} topic-search results. The {len(articles)} shown "
+            f"come from {len(publishers)} distinct publishers; {recent_count} are from the last 30 days."
+        )
+    else:
+        coverage["summary"] = "No articles matched this topic search. Try a shorter claim, key names, or a headline."
+    return coverage
 
 
 @app.post("/analyze")
@@ -150,47 +384,37 @@ def analyze():
         return jsonify({"error": str(exc)}), 503
 
     full_text = " ".join(part for part in (news, extracted_text) if part).strip()
-    if len(full_text.split()) < 5:
-        return jsonify({"error": "Enter at least five words, or upload an image with readable text."}), 422
+    if not full_text:
+        return jsonify({"error": "Enter a claim, headline, or readable screenshot first."}), 422
 
     try:
-        total_results, articles = search_newsapi(full_text)
+        search_query, terms, total_results, articles = search_newsapi(full_text)
     except NewsAPIError as exc:
         app.logger.error("NewsAPI is required for analysis: %s", exc)
         status_code = 503 if "not configured" in str(exc) else 502
         return jsonify({"error": str(exc)}), status_code
 
-    classifier_estimate = None
-    classifier_probability = None
-    if model is not None and vectorizer is not None:
-        try:
-            transformed = vectorizer.transform([full_text])
-            prediction = int(model.predict(transformed)[0])
-            probabilities = model.predict_proba(transformed)[0]
-            classifier_estimate = "Likely Real" if prediction == 1 else "Likely Fake"
-            classifier_probability = round(float(max(probabilities)) * 100, 2)
-        except Exception:
-            app.logger.exception("Secondary classifier estimate failed")
-
-    # NewsAPI returns article-search results, not a fact-check verdict. Stay
-    # inconclusive and show sources for manual comparison instead of claiming
-    # that a matching headline proves or disproves the submitted claim.
-    if total_results:
-        evidence_summary = (
-            f"NewsAPI found {total_results} related article(s). This is not enough by itself "
-            "to confirm or refute the claim; review the sources below."
+    fact_checks = search_fact_checks(full_text, terms)
+    coverage = summarize_coverage(total_results, articles)
+    evidence_summary = coverage["summary"]
+    if fact_checks["reviews"]:
+        evidence_summary += (
+            f" {len(fact_checks['reviews'])} published fact-check review(s) may be relevant; "
+            "compare each review's exact claim and publisher rating."
         )
-    else:
-        evidence_summary = "NewsAPI found no matching articles. This does not prove the claim is false."
+    evidence_summary += " Related coverage is context, not proof of truth or falsity."
 
     return jsonify(
         {
-            "fact_check_status": "inconclusive",
+            "assessment": "inconclusive",
             "evidence_summary": evidence_summary,
+            "search_query": search_query,
+            "search_terms": terms,
             "total_results": total_results,
             "articles": articles,
-            "classifier_estimate": classifier_estimate,
-            "classifier_probability": classifier_probability,
+            "coverage": coverage,
+            "fact_checks": fact_checks,
+            "classifier_signal": classifier_signal(full_text),
             "ocr_text": extracted_text,
         }
     )

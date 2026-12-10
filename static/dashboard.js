@@ -1,403 +1,358 @@
 (function () {
   const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
-  const savedStorageKey = 'fakeNewsDetector.savedResults.v1';
+  let activeMode = "text";
   let uploadedImage = null;
-  let activeMode = 'text';
   let latestResult = null;
-  let latestQuery = '';
-  let recentAnalyses = [];
+  let latestQuery = "";
   let toastTimer;
 
-  const newsInput = document.getElementById('newsText');
-  const imageNewsInput = document.getElementById('newsTextImage');
-  const urlInput = document.getElementById('urlText');
-  const urlKeywords = document.getElementById('urlKeywords');
-  const fileInput = document.getElementById('fileInput');
-  const errorMessage = document.getElementById('errorMessage');
-  const analyzeButton = document.getElementById('analyzeBtn');
-  const resultsSection = document.getElementById('result-card');
-  const toast = document.getElementById('toast');
+  const form = document.getElementById("analyzerForm");
+  const newsInput = document.getElementById("newsText");
+  const imageNewsInput = document.getElementById("newsTextImage");
+  const urlInput = document.getElementById("urlText");
+  const urlKeywords = document.getElementById("urlKeywords");
+  const fileInput = document.getElementById("fileInput");
+  const errorMessage = document.getElementById("errorMessage");
+  const analyzeButton = document.getElementById("analyzeBtn");
+  const resultsSection = document.getElementById("result-card");
+  const toast = document.getElementById("toast");
 
   function showToast(message) {
     toast.textContent = message;
-    toast.classList.add('show');
+    toast.classList.add("show");
     window.clearTimeout(toastTimer);
-    toastTimer = window.setTimeout(function () { toast.classList.remove('show'); }, 2400);
+    toastTimer = window.setTimeout(function () { toast.classList.remove("show"); }, 2600);
   }
 
-  document.querySelectorAll('.mode-tab').forEach(function (tab) {
-    tab.addEventListener('click', function () {
+  function showError(message) {
+    errorMessage.textContent = message;
+    errorMessage.style.display = "block";
+  }
+
+  function updateCharCount(value) {
+    document.getElementById("charCount").textContent = value.length.toLocaleString() + " / 20,000";
+  }
+
+  document.querySelectorAll(".mode-tab").forEach(function (tab) {
+    tab.addEventListener("click", function () {
       activeMode = tab.dataset.mode;
-      document.querySelectorAll('.mode-tab').forEach(function (item) {
+      document.querySelectorAll(".mode-tab").forEach(function (item) {
         const selected = item === tab;
-        item.classList.toggle('active', selected);
-        item.setAttribute('aria-selected', String(selected));
+        item.classList.toggle("active", selected);
+        item.setAttribute("aria-selected", String(selected));
       });
-      document.querySelectorAll('.mode-panel').forEach(function (panel) {
-        panel.hidden = panel.id !== activeMode + 'Panel';
+      document.querySelectorAll(".mode-panel").forEach(function (panel) {
+        panel.hidden = panel.id !== activeMode + "Panel";
       });
-      errorMessage.style.display = 'none';
+      errorMessage.style.display = "none";
     });
   });
 
-  function updateCharCount(value) {
-    document.getElementById('charCount').textContent = value.length.toLocaleString() + ' / 20,000';
-  }
-  newsInput.addEventListener('input', function () { updateCharCount(newsInput.value); });
-  imageNewsInput.addEventListener('input', function () { updateCharCount(imageNewsInput.value); });
-  document.getElementById('chooseImage').addEventListener('click', function () { fileInput.click(); });
-  document.getElementById('removeImage').addEventListener('click', removeImage);
-  analyzeButton.addEventListener('click', analyze);
-  document.getElementById('notificationButton').addEventListener('click', function () { showToast('You are all caught up.'); });
-  document.getElementById('clearForm').addEventListener('click', function () {
-    newsInput.value = ''; imageNewsInput.value = ''; urlInput.value = ''; urlKeywords.value = '';
-    removeImage(); updateCharCount(''); errorMessage.style.display = 'none';
+  newsInput.addEventListener("input", function () { updateCharCount(newsInput.value); });
+  imageNewsInput.addEventListener("input", function () { updateCharCount(imageNewsInput.value); });
+  document.getElementById("chooseImage").addEventListener("click", function () { fileInput.click(); });
+  document.getElementById("removeImage").addEventListener("click", removeImage);
+  document.getElementById("clearForm").addEventListener("click", clearForm);
+  document.getElementById("analyzeAnother").addEventListener("click", function () {
+    clearForm();
+    resultsSection.hidden = true;
+    newsInput.focus();
+    document.getElementById("analyze").scrollIntoView({ behavior: "smooth", block: "start" });
+  });
+  document.getElementById("copySummary").addEventListener("click", copySummary);
+  form.addEventListener("submit", function (event) {
+    event.preventDefault();
+    analyze();
+  });
+  newsInput.addEventListener("keydown", function (event) {
+    if ((event.ctrlKey || event.metaKey) && event.key === "Enter") analyze();
   });
 
-  document.getElementById('themeToggle').addEventListener('click', function () {
-    document.body.classList.toggle('theme-dark');
-    const dark = document.body.classList.contains('theme-dark');
-    document.getElementById('themeToggle').setAttribute('aria-pressed', String(dark));
-  });
-
-  fileInput.addEventListener('change', function (event) {
+  fileInput.addEventListener("change", function (event) {
     const file = event.target.files && event.target.files[0];
     if (!file) return;
     if (file.size > MAX_IMAGE_BYTES) {
-      showError('Choose an image smaller than 5 MB.');
-      fileInput.value = '';
+      showError("Choose an image smaller than 5 MB.");
+      fileInput.value = "";
       return;
     }
-    if (['image/jpeg', 'image/png', 'image/webp'].indexOf(file.type) === -1) {
-      showError('Choose a JPG, PNG, or WebP image.');
-      fileInput.value = '';
+    if (["image/jpeg", "image/png", "image/webp"].indexOf(file.type) === -1) {
+      showError("Choose a JPG, PNG, or WebP image.");
+      fileInput.value = "";
       return;
     }
     const reader = new FileReader();
     reader.onload = function () {
       uploadedImage = reader.result;
-      document.getElementById('previewImg').src = uploadedImage;
-      document.getElementById('previewName').textContent = file.name;
-      document.getElementById('preview').style.display = 'flex';
-      errorMessage.style.display = 'none';
+      document.getElementById("previewImg").src = uploadedImage;
+      document.getElementById("previewName").textContent = file.name;
+      document.getElementById("preview").style.display = "flex";
+      errorMessage.style.display = "none";
     };
-    reader.onerror = function () { showError('The selected image could not be read.'); };
+    reader.onerror = function () { showError("The selected image could not be read."); };
     reader.readAsDataURL(file);
   });
 
   function removeImage() {
     uploadedImage = null;
-    fileInput.value = '';
-    document.getElementById('previewImg').removeAttribute('src');
-    document.getElementById('previewName').textContent = '';
-    document.getElementById('preview').style.display = 'none';
+    fileInput.value = "";
+    document.getElementById("previewImg").removeAttribute("src");
+    document.getElementById("previewName").textContent = "";
+    document.getElementById("preview").style.display = "none";
   }
 
-  function showError(message) {
-    errorMessage.textContent = message;
-    errorMessage.style.display = 'block';
+  function clearForm() {
+    newsInput.value = "";
+    imageNewsInput.value = "";
+    urlInput.value = "";
+    urlKeywords.value = "";
+    removeImage();
+    updateCharCount("");
+    errorMessage.style.display = "none";
+    latestResult = null;
+    resultsSection.hidden = true;
   }
 
   function getQueryForCurrentMode() {
-    if (activeMode === 'url') {
+    if (activeMode === "url") {
       const rawUrl = urlInput.value.trim();
-      if (!rawUrl) throw new Error('Paste a news article URL first.');
+      if (!rawUrl) throw new Error("Paste an article link first.");
       let parsed;
       try { parsed = new URL(rawUrl); }
-      catch (_) { throw new Error('Enter a complete URL, such as https://example.com/news/story.'); }
-      if (['http:', 'https:'].indexOf(parsed.protocol) === -1) throw new Error('Use an http or https URL.');
+      catch (_) { throw new Error("Enter a complete link, such as https://example.com/news/story."); }
+      if (["http:", "https:"].indexOf(parsed.protocol) === -1) throw new Error("Use an http or https link.");
       let path = parsed.pathname;
       try { path = decodeURIComponent(path); } catch (_) {}
-      const hostTerms = parsed.hostname.replace(/^www\./i, '').replace(/\.[a-z]{2,}$/i, '').replace(/[.-]/g, ' ');
-      const pathTerms = path.split('/').filter(Boolean).join(' ').replace(/[-_]/g, ' ').replace(/\.[a-z0-9]{2,5}$/i, ' ');
-      return (hostTerms + ' ' + pathTerms + ' ' + urlKeywords.value.trim()).replace(/\s+/g, ' ').trim();
+      const pathTerms = path.split("/").filter(Boolean).join(" ").replace(/[-_]/g, " ").replace(/\.[a-z0-9]{2,5}$/i, " ");
+      const hostTerms = parsed.hostname.replace(/^www\./i, "").replace(/\.[a-z]{2,}$/i, "").replace(/[.-]/g, " ");
+      return [urlKeywords.value.trim(), pathTerms, hostTerms].filter(Boolean).join(" ").replace(/\s+/g, " ").trim();
     }
-    if (activeMode === 'image') return imageNewsInput.value.trim();
+    if (activeMode === "image") return imageNewsInput.value.trim();
     return newsInput.value.trim();
   }
 
   function setLoading(isLoading) {
     analyzeButton.disabled = isLoading;
-    resultsSection.setAttribute('aria-busy', String(isLoading));
-    const status = document.getElementById('resultStatus');
-    status.textContent = isLoading ? 'Analyzing…' : (latestResult ? 'Complete' : 'Ready');
-    status.classList.toggle('complete', !isLoading && Boolean(latestResult));
-    document.getElementById('spinner').style.display = isLoading ? 'block' : 'none';
-    document.getElementById('searchIcon').style.display = isLoading ? 'none' : 'block';
-    document.getElementById('buttonLabel').textContent = isLoading ? 'Analyzing News…' : 'Analyze News';
+    resultsSection.setAttribute("aria-busy", String(isLoading));
+    document.getElementById("resultStatus").textContent = isLoading ? "Searching…" : "Complete";
+    document.getElementById("spinner").style.display = isLoading ? "block" : "none";
+    document.getElementById("searchIcon").style.display = isLoading ? "none" : "block";
+    document.getElementById("buttonLabel").textContent = isLoading ? "Reviewing…" : "Review evidence";
   }
 
   async function analyze() {
-    errorMessage.style.display = 'none';
+    errorMessage.style.display = "none";
     let news;
     try { news = getQueryForCurrentMode(); }
     catch (error) { showError(error.message); return; }
-    if (!news && !uploadedImage) {
-      showError(activeMode === 'image' ? 'Add a screenshot or enter a claim to analyze.' : 'Enter a claim or headline first.');
-      if (activeMode === 'url') urlInput.focus();
-      else if (activeMode === 'image') imageNewsInput.focus();
+    const imageToSend = activeMode === "image" ? uploadedImage : null;
+    if (!news && !imageToSend) {
+      showError(activeMode === "image" ? "Add a screenshot or enter a claim to review." : "Enter a claim or headline first.");
+      if (activeMode === "url") urlInput.focus();
+      else if (activeMode === "image") imageNewsInput.focus();
       else newsInput.focus();
       return;
     }
-    latestQuery = news || 'Text extracted from uploaded screenshot';
+
+    latestQuery = news || "Text extracted from uploaded screenshot";
+    resultsSection.hidden = false;
+    resultsSection.scrollIntoView({ behavior: "smooth", block: "nearest" });
     setLoading(true);
     try {
-      const response = await fetch('/analyze', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ news: news, image: uploadedImage })
+      const response = await fetch("/analyze", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ news: news, image: imageToSend })
       });
       const data = await response.json();
-      if (!response.ok) throw new Error(data.error || 'The news search could not be completed.');
+      if (!response.ok) throw new Error(data.error || "The evidence search could not be completed.");
+      latestResult = data;
       renderResults(data);
-      recentAnalyses.unshift({ query: latestQuery, mode: activeMode, url: urlInput.value.trim(), keywords: urlKeywords.value.trim(), createdAt: Date.now(), total: Number(data.total_results) || 0 });
-      recentAnalyses = recentAnalyses.slice(0, 5);
-      renderRecentAnalyses();
-      resultsSection.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     } catch (error) {
-      showError(error.message || 'Unable to connect to the analysis service.');
+      resultsSection.hidden = true;
+      showError(error.message || "Unable to connect to the review service.");
     } finally {
       setLoading(false);
     }
   }
 
-  function makeArticle(article) {
-    const card = document.createElement('article');
-    card.className = 'article';
-    const source = document.createElement('p');
-    source.className = 'article-source';
-    source.textContent = article.source || 'News source';
-    const title = document.createElement('a');
-    title.className = 'article-title';
-    title.textContent = article.title || 'Open related article';
+  function safeLink(rawUrl) {
     try {
-      const url = new URL(article.url);
-      if (url.protocol === 'https:' || url.protocol === 'http:') {
-        title.href = url.href;
-        title.target = '_blank';
-        title.rel = 'noopener noreferrer';
-      }
-    } catch (_) { title.removeAttribute('href'); }
-    const description = document.createElement('p');
-    description.className = 'article-description';
-    description.textContent = article.description || 'NewsAPI did not provide a description for this article.';
-    card.append(source, title, description);
+      const url = new URL(rawUrl);
+      return url.protocol === "https:" || url.protocol === "http:" ? url.href : "";
+    } catch (_) { return ""; }
+  }
+
+  function prettyDate(value) {
+    if (!value) return "";
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return "";
+    return new Intl.DateTimeFormat(undefined, { dateStyle: "medium" }).format(date);
+  }
+
+  function makeArticle(article) {
+    const card = document.createElement("article");
+    card.className = "article-card";
+    const top = document.createElement("div");
+    top.className = "article-top";
+    const source = document.createElement("span");
+    source.className = "article-source";
+    source.textContent = article.source || "News publisher";
+    const match = document.createElement("span");
+    match.className = "article-match";
+    const score = Number(article.match_score) || 0;
+    match.classList.toggle("strong", score >= 52);
+    match.classList.toggle("some", score >= 24 && score < 52);
+    match.textContent = article.match_label || "Topic match";
+    top.append(source, match);
+
+    const title = document.createElement("a");
+    title.className = "article-title";
+    title.textContent = article.title || "Open related article";
+    const href = safeLink(article.url || "");
+    if (href) {
+      title.href = href;
+      title.target = "_blank";
+      title.rel = "noopener noreferrer";
+    }
+    const description = document.createElement("p");
+    description.className = "article-description";
+    description.textContent = article.description || "No summary was supplied for this article.";
+    const meta = document.createElement("div");
+    meta.className = "article-meta";
+    const date = prettyDate(article.published_at);
+    if (date) meta.append(document.createTextNode("Published " + date));
+    if (article.fact_check_coverage) {
+      const factCheck = document.createElement("span");
+      factCheck.textContent = "Fact-check wording";
+      meta.append(factCheck);
+    }
+    card.append(top, title, description, meta);
     return card;
   }
 
+  function makeFactCheck(review) {
+    const card = document.createElement("article");
+    card.className = "fact-check-item";
+    const title = document.createElement("a");
+    title.textContent = review.title || "Open published review";
+    const href = safeLink(review.url || "");
+    if (href) {
+      title.href = href;
+      title.target = "_blank";
+      title.rel = "noopener noreferrer";
+    }
+    const meta = document.createElement("div");
+    meta.className = "fact-check-meta";
+    const publisher = document.createElement("span");
+    publisher.textContent = review.publisher || "Fact-check publisher";
+    const rating = document.createElement("span");
+    rating.textContent = "Publisher rating: " + (review.rating || "not supplied");
+    meta.append(publisher, rating);
+    const reviewDate = prettyDate(review.review_date);
+    if (reviewDate) {
+      const date = document.createElement("span");
+      date.textContent = reviewDate;
+      meta.append(date);
+    }
+    const claim = document.createElement("p");
+    claim.className = "fact-check-claim";
+    claim.textContent = "Reviewed claim: " + (review.claim_text || "Claim text unavailable.");
+    card.append(title, meta, claim);
+    return card;
+  }
+
+  function addTermChip(container, text) {
+    const chip = document.createElement("span");
+    chip.className = "term-chip";
+    chip.textContent = text;
+    container.appendChild(chip);
+  }
+
   function renderResults(data) {
-    latestResult = data;
+    const coverage = data.coverage || {};
     const articles = Array.isArray(data.articles) ? data.articles : [];
-    const total = Number(data.total_results) || 0;
-    document.getElementById('verdictText').textContent = 'Inconclusive';
-    document.getElementById('resultStatus').textContent = 'Complete';
-    document.getElementById('resultStatus').classList.add('complete');
-    document.getElementById('articleCount').textContent = total.toLocaleString() + ' matching article' + (total === 1 ? '' : 's');
-    document.getElementById('evidenceSummary').textContent = data.evidence_summary || 'Review the article links below; related coverage is not proof.';
-    document.getElementById('showingCount').textContent = articles.length ? 'Showing ' + articles.length : '';
+    const factChecks = data.fact_checks || { configured: false, available: false, reviews: [] };
+    const reviews = Array.isArray(factChecks.reviews) ? factChecks.reviews : [];
 
-    const estimate = document.getElementById('classifierEstimate');
-    const confidenceBox = document.getElementById('confidenceBox');
-    if (data.classifier_estimate) {
-      estimate.replaceChildren();
-      const label = document.createElement('strong');
-      label.textContent = 'Separate ML estimate (not a fact-check): ';
-      estimate.append(label, document.createTextNode(data.classifier_estimate + ' · ' + data.classifier_probability + '% model probability'));
-      estimate.style.display = 'block';
-      document.getElementById('confidenceLabel').textContent = 'Separate model estimate · ' + data.classifier_estimate;
-      const probability = Math.max(0, Math.min(100, Number(data.classifier_probability) || 0));
-      document.getElementById('confidenceValue').textContent = probability.toFixed(1) + '%';
-      const confidenceFill = document.getElementById('confidenceFill');
-      confidenceFill.classList.toggle('is-fake', data.classifier_estimate === 'Likely Fake');
-      confidenceFill.classList.toggle('is-real', data.classifier_estimate === 'Likely Real');
-      confidenceFill.style.width = probability + '%';
-      confidenceBox.style.display = 'block';
-    } else {
-      estimate.style.display = 'none';
-      confidenceBox.style.display = 'none';
+    document.getElementById("verdictText").textContent = "Inconclusive";
+    document.getElementById("evidenceSummary").textContent = data.evidence_summary || "Review the sources below before drawing a conclusion.";
+    document.getElementById("totalMatches").textContent = (Number(data.total_results) || 0).toLocaleString();
+    document.getElementById("publisherCount").textContent = String(Number(coverage.publisher_count) || 0);
+    document.getElementById("recentCoverage").textContent = String(Number(coverage.recent_count) || 0);
+    document.getElementById("factCheckWording").textContent = String(Number(coverage.fact_check_wording_count) || 0);
+
+    const terms = document.getElementById("searchTerms");
+    terms.replaceChildren();
+    (Array.isArray(data.search_terms) ? data.search_terms : []).forEach(function (term) { addTermChip(terms, term); });
+    if (data.search_query) {
+      const queryNote = document.createElement("small");
+      queryNote.className = "query-note";
+      queryNote.textContent = "Search strategy: " + data.search_query;
+      terms.appendChild(queryNote);
     }
 
-    const ocrDetails = document.getElementById('ocrDetails');
-    if (data.ocr_text && data.ocr_text.trim()) {
-      document.getElementById('ocrText').textContent = data.ocr_text;
-      ocrDetails.style.display = 'block';
+    const factCheckStatus = document.getElementById("factCheckStatus");
+    const factCheckList = document.getElementById("factCheckList");
+    factCheckList.replaceChildren();
+    if (!factChecks.configured) {
+      factCheckStatus.textContent = "Optional source not configured";
+      const note = document.createElement("p");
+      note.className = "method-empty";
+      note.textContent = "Add FACTCHECK_API_KEY to the server environment to search published ClaimReview articles. The news search still works without it.";
+      factCheckList.appendChild(note);
+    } else if (!factChecks.available) {
+      factCheckStatus.textContent = "Lookup unavailable";
+      const note = document.createElement("p");
+      note.className = "method-empty";
+      note.textContent = "The published fact-check service could not be reached. News coverage is still shown below.";
+      factCheckList.appendChild(note);
+    } else if (!reviews.length) {
+      factCheckStatus.textContent = "No close reviews found";
+      const note = document.createElement("p");
+      note.className = "method-empty";
+      note.textContent = "No closely related published review was found. That does not prove the claim either way.";
+      factCheckList.appendChild(note);
     } else {
-      ocrDetails.style.display = 'none';
+      factCheckStatus.textContent = reviews.length + " possible review" + (reviews.length === 1 ? "" : "s");
+      reviews.forEach(function (review) { factCheckList.appendChild(makeFactCheck(review)); });
     }
 
-    const list = document.getElementById('articleList');
+    document.getElementById("modelSignal").textContent = data.classifier_signal || "The optional text model is unavailable.";
+    const list = document.getElementById("articleList");
     list.replaceChildren();
     if (articles.length) articles.forEach(function (article) { list.appendChild(makeArticle(article)); });
     else {
-      const empty = document.createElement('p');
-      empty.className = 'empty-results';
-      empty.textContent = 'NewsAPI found no matching articles. That does not mean the claim is false—try a shorter or more specific wording.';
+      const empty = document.createElement("p");
+      empty.className = "empty-results";
+      empty.textContent = "No matching articles came back for this search. Try fewer words, a person or place name, or the original headline.";
       list.appendChild(empty);
     }
-    document.getElementById('resultEmpty').style.display = 'none';
-    document.getElementById('resultContent').style.display = 'block';
+    document.getElementById("showingCount").textContent = articles.length ? "Showing " + articles.length + " of " + (Number(data.total_results) || articles.length) : "No articles";
+    const ocrDetails = document.getElementById("ocrDetails");
+    const ocrText = document.getElementById("ocrText");
+    ocrText.textContent = data.ocr_text || "";
+    ocrDetails.hidden = !data.ocr_text;
   }
 
-  function createRecentRow(item, index) {
-    const row = document.createElement('div');
-    row.className = 'recent-item';
-    const badge = document.createElement('span');
-    badge.className = 'recent-badge';
-    badge.innerHTML = '<svg class="icon" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="7.2"/><path d="m16 16 4.5 4.5"/></svg>';
-    const copy = document.createElement('span');
-    copy.className = 'recent-copy';
-    const title = document.createElement('strong');
-    title.textContent = item.query;
-    title.title = item.query;
-    const meta = document.createElement('span');
-    const state = document.createElement('b');
-    state.className = 'recent-state';
-    state.textContent = 'Inconclusive';
-    meta.append(state, document.createTextNode(' · ' + Number(item.total || 0).toLocaleString() + ' related · ' + formatAge(item.createdAt)));
-    copy.append(title, meta);
-    const open = document.createElement('button');
-    open.type = 'button';
-    open.className = 'recent-open';
-    open.setAttribute('aria-label', 'Reopen analysis ' + (index + 1));
-    open.innerHTML = '<svg class="icon" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg>';
-    open.addEventListener('click', function () {
-      document.querySelector('.mode-tab[data-mode="' + item.mode + '"]').click();
-      if (item.mode === 'url') { urlInput.value = item.url || ''; urlKeywords.value = item.keywords || ''; }
-      else if (item.mode === 'image') imageNewsInput.value = item.query;
-      else newsInput.value = item.query;
-      document.getElementById('analyze').scrollIntoView({ behavior: 'smooth' });
-    });
-    row.append(badge, copy, open);
-    return row;
-  }
-
-  function renderRecentAnalyses() {
-    const list = document.getElementById('recentAnalysisList');
-    list.replaceChildren();
-    if (!recentAnalyses.length) {
-      const empty = document.createElement('p');
-      empty.className = 'recent-empty';
-      empty.textContent = 'Completed analyses appear here during this session.';
-      list.appendChild(empty);
-      return;
-    }
-    recentAnalyses.forEach(function (item, index) { list.appendChild(createRecentRow(item, index)); });
-  }
-
-  function formatAge(timestamp) {
-    const minutes = Math.max(0, Math.floor((Date.now() - timestamp) / 60000));
-    if (minutes < 1) return 'just now';
-    if (minutes < 60) return minutes + ' min ago';
-    const hours = Math.floor(minutes / 60);
-    if (hours < 24) return hours + ' hr ago';
-    return Math.floor(hours / 24) + ' d ago';
-  }
-
-  function readSavedResults() {
-    try {
-      const saved = JSON.parse(localStorage.getItem(savedStorageKey) || '[]');
-      return Array.isArray(saved) ? saved.slice(0, 10) : [];
-    } catch (_) { return []; }
-  }
-
-  function renderSavedResults() {
-    const list = document.getElementById('savedList');
-    list.replaceChildren();
-    const saved = readSavedResults();
-    if (!saved.length) {
-      const empty = document.createElement('p');
-      empty.className = 'recent-empty';
-      empty.textContent = 'Save a result to keep it in this browser.';
-      list.appendChild(empty);
-      return;
-    }
-    saved.forEach(function (item, index) {
-      const row = document.createElement('div');
-      row.className = 'recent-item';
-      const badge = document.createElement('span');
-      badge.className = 'recent-badge';
-      badge.textContent = '✓';
-      const copy = document.createElement('span');
-      copy.className = 'recent-copy';
-      const title = document.createElement('strong');
-      title.textContent = item.query;
-      const meta = document.createElement('span');
-      meta.textContent = 'Inconclusive · ' + new Date(item.createdAt).toLocaleString();
-      copy.append(title, meta);
-      const remove = document.createElement('button');
-      remove.type = 'button';
-      remove.className = 'recent-open';
-      remove.setAttribute('aria-label', 'Remove saved result');
-      remove.textContent = '×';
-      remove.addEventListener('click', function () {
-        const next = readSavedResults();
-        next.splice(index, 1);
-        localStorage.setItem(savedStorageKey, JSON.stringify(next));
-        renderSavedResults();
-      });
-      row.append(badge, copy, remove);
-      list.appendChild(row);
-    });
-  }
-
-  document.getElementById('saveResult').addEventListener('click', function () {
+  async function copySummary() {
     if (!latestResult) return;
-    try {
-      const saved = readSavedResults();
-      saved.unshift({ query: latestQuery, createdAt: Date.now(), evidence: latestResult.evidence_summary, articles: latestResult.articles });
-      localStorage.setItem(savedStorageKey, JSON.stringify(saved.slice(0, 10)));
-      renderSavedResults();
-      showToast('Analysis saved in this browser.');
-    } catch (_) { showToast('Could not save this result in browser storage.'); }
-  });
-
-  document.getElementById('downloadReport').addEventListener('click', function () {
-    if (!latestResult) return;
-    const report = { title: 'News evidence review', query: latestQuery, generatedAt: new Date().toISOString(), ...latestResult };
-    const blob = new Blob([JSON.stringify(report, null, 2)], { type: 'application/json' });
-    const link = document.createElement('a');
-    link.href = URL.createObjectURL(blob);
-    link.download = 'news-evidence-review.json';
-    link.click();
-    URL.revokeObjectURL(link.href);
-  });
-
-  document.getElementById('shareResult').addEventListener('click', async function () {
-    if (!latestResult) return;
-    const summary = 'News evidence review: ' + latestQuery + '\nStatus: Inconclusive\n' + (latestResult.evidence_summary || '');
+    const facts = (latestResult.fact_checks && latestResult.fact_checks.reviews) || [];
+    const ratings = facts.map(function (item) {
+      return "- " + item.publisher + ": " + item.rating + " — " + item.url;
+    }).join("\n");
+    const summary = [
+      "News evidence review",
+      "Input: " + latestQuery,
+      "Assessment: Inconclusive",
+      latestResult.evidence_summary || "",
+      ratings ? "Published fact-check reviews:\n" + ratings : ""
+    ].filter(Boolean).join("\n");
     try {
       await navigator.clipboard.writeText(summary);
-      showToast('Review summary copied to clipboard.');
-    } catch (_) { showToast('Clipboard access is unavailable in this browser.'); }
-  });
-
-  document.getElementById('analyzeAnother').addEventListener('click', function () {
-    latestResult = null;
-    document.getElementById('resultContent').style.display = 'none';
-    document.getElementById('resultEmpty').style.display = 'flex';
-    document.getElementById('resultStatus').textContent = 'Ready';
-    document.getElementById('resultStatus').classList.remove('complete');
-    newsInput.value = '';
-    imageNewsInput.value = '';
-    urlInput.value = '';
-    urlKeywords.value = '';
-    removeImage();
-    updateCharCount('');
-    document.querySelector('.mode-tab[data-mode="text"]').click();
-    newsInput.focus();
-    document.getElementById('analyze').scrollIntoView({ behavior: 'smooth' });
-  });
-
-  document.querySelectorAll('.top-nav a,.side-link').forEach(function (link) {
-    link.addEventListener('click', function () {
-      if (link.closest('.top-nav')) {
-        document.querySelectorAll('.top-nav a').forEach(function (item) { item.classList.toggle('active', item === link); });
-      }
-      if (link.closest('.side-nav')) {
-        document.querySelectorAll('.side-link').forEach(function (item) { item.classList.toggle('active', item === link); });
-      }
-    });
-  });
-
-  renderSavedResults();
+      showToast("Review summary copied.");
+    } catch (_) {
+      showToast("Clipboard access is unavailable in this browser.");
+    }
+  }
 })();
