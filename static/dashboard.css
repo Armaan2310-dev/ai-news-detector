@@ -71,7 +71,7 @@ svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width:
 .hero .eyebrow { display: flex; align-items: center; gap: 8px; color: #cfbcff; }
 .hero .eyebrow span { width: 7px; height: 7px; border-radius: 2px; background: #ab83ff; box-shadow: 0 0 15px #a77cff; transform: rotate(45deg); }
 .hero h1 { margin: 0; font: 800 clamp(37px, 5vw, 58px)/1.04 Manrope, sans-serif; letter-spacing: -.055em; }
-.hero h1 span { color: transparent; background: linear-gradient(90deg, #c5aaff, #8b7bff 70%, #67c5e9); background-clip: text; }
+.hero h1 span { color: transparent; background: linear-gradient(96deg, #d0b7ff 0%, #9b83ff 43%, #63cfee 100%); background-clip: text; filter: drop-shadow(0 7px 22px #8c68ff35); }
 .hero-description { max-width: 570px; margin: 17px 0 0; color: #aab6c9; font-size: 15px; line-height: 1.65; }
 .hero-orbit { position: absolute; width: 238px; height: 238px; right: 34px; top: 20px; display: grid; place-items: center; opacity: .86; }
 .orbit { position: absolute; inset: 18px; border: 1px solid #a38aff29; border-radius: 50%; }
@@ -82,7 +82,7 @@ svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width:
 .dot-one { top: 35px; right: 54px; }
 .dot-two { bottom: 37px; left: 43px; width: 6px; height: 6px; background: #65c7e8; }
 
-.workspace, .results { border: 1px solid #29364d; border-radius: var(--radius); background: linear-gradient(145deg, #121a29f2, #0f1725f7); box-shadow: 0 22px 70px #02040b66, inset 0 1px #ffffff09; }
+.workspace, .results { border: 1px solid transparent; border-radius: var(--radius); background: linear-gradient(145deg, #141d30f5, #0e1727f8) padding-box, linear-gradient(135deg, #8765ddaa, #364d75 42%, #287d9b88 100%) border-box; box-shadow: 0 22px 70px #02040b66, 0 0 35px #6246a315, inset 0 1px #ffffff0d; }
 .workspace { padding: 24px 27px 22px; }
 .section-heading, .results-heading { display: flex; align-items: flex-end; justify-content: space-between; gap: 18px; }
 .section-heading h2, .results-heading h2 { margin: 0; font: 700 21px Manrope, sans-serif; letter-spacing: -.035em; }
@@ -117,7 +117,7 @@ svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width:
 .search-note svg { width: 16px; height: 16px; color: #9a84dc; }
 .form-actions { display: flex; align-items: center; gap: 11px; }
 .primary-button, .secondary-button, .text-button { min-height: 39px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; border-radius: 10px; cursor: pointer; font-size: 12px; font-weight: 700; transition: .18s ease; }
-.primary-button { min-width: 155px; padding: 0 16px; border: 1px solid #b09bff; color: #fff; background: linear-gradient(110deg, #8b5cf6, #6242d6); box-shadow: 0 5px 20px #7651e733, inset 0 1px #ffffff2b; }
+.primary-button { min-width: 155px; padding: 0 16px; border: 1px solid #c3adff; color: #fff; background: linear-gradient(105deg, #a254f3 0%, #7955ec 48%, #496de0 100%); box-shadow: 0 6px 24px #7651e755, inset 0 1px #ffffff55; }
 .primary-button:hover:not(:disabled) { filter: brightness(1.1); transform: translateY(-1px); }
 .primary-button:disabled { cursor: wait; opacity: .75; }
 .primary-button svg { width: 16px; height: 16px; }
