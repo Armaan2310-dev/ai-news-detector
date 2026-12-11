@@ -134,7 +134,7 @@
   function setLoading(isLoading) {
     analyzeButton.disabled = isLoading;
     resultsSection.setAttribute("aria-busy", String(isLoading));
-    document.getElementById("resultStatus").textContent = isLoading ? "Searching…" : "Complete";
+    document.getElementById("resultStatus").textContent = isLoading ? "Searching…" : latestResult && latestResult.news_search_available === false ? "NLP-only" : "Complete";
     document.getElementById("spinner").style.display = isLoading ? "block" : "none";
     document.getElementById("searchIcon").style.display = isLoading ? "none" : "block";
     document.getElementById("buttonLabel").textContent = isLoading ? "Reviewing…" : "Review evidence";
@@ -284,6 +284,8 @@
     const articles = Array.isArray(data.articles) ? data.articles : [];
     const factChecks = data.fact_checks || { configured: false, available: false, reviews: [] };
     const reviews = Array.isArray(factChecks.reviews) ? factChecks.reviews : [];
+    const newsSearchAvailable = data.news_search_available !== false;
+    document.getElementById("resultStatus").textContent = newsSearchAvailable ? "Complete" : "NLP-only";
     const estimate = data.classifier_estimate;
     const assessmentCard = document.getElementById("assessmentCard");
     const verdictText = document.getElementById("verdictText");
@@ -303,7 +305,7 @@
     document.getElementById("evidenceSummary").textContent = selectedEstimate
       ? "A wording-based model estimates this claim is " + (estimate === "likely_real" ? "likely real. " : "likely fake. ") + "This is not a confirmed fact-check. " + evidenceSummary
       : evidenceSummary;
-    document.getElementById("totalMatches").textContent = (Number(data.total_results) || 0).toLocaleString();
+    document.getElementById("totalMatches").textContent = newsSearchAvailable ? (Number(data.total_results) || 0).toLocaleString() : "Unavailable";
     document.getElementById("publisherCount").textContent = String(Number(coverage.publisher_count) || 0);
     document.getElementById("recentCoverage").textContent = String(Number(coverage.recent_count) || 0);
     document.getElementById("factCheckWording").textContent = String(Number(coverage.fact_check_wording_count) || 0);
@@ -351,10 +353,14 @@
     else {
       const empty = document.createElement("p");
       empty.className = "empty-results";
-      empty.textContent = "No matching articles came back for this search. Try fewer words, a person or place name, or the original headline.";
+      empty.textContent = newsSearchAvailable
+        ? "No matching articles came back for this search. Try fewer words, a person or place name, or the original headline."
+        : "News search is temporarily unavailable. The estimate above uses text patterns only; article evidence could not be retrieved.";
       list.appendChild(empty);
     }
-    document.getElementById("showingCount").textContent = articles.length ? "Showing " + articles.length + " of " + (Number(data.total_results) || articles.length) : "No articles";
+    document.getElementById("showingCount").textContent = articles.length
+      ? "Showing " + articles.length + " of " + (Number(data.total_results) || articles.length)
+      : newsSearchAvailable ? "No articles" : "Source search unavailable";
     const ocrDetails = document.getElementById("ocrDetails");
     const ocrText = document.getElementById("ocrText");
     ocrText.textContent = data.ocr_text || "";

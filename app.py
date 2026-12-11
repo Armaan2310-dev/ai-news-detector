@@ -394,16 +394,29 @@ def analyze():
     if not full_text:
         return jsonify({"error": "Enter a claim, headline, or readable screenshot first."}), 422
 
+    terms = claim_terms(full_text)
+    search_query = build_search_query(full_text, terms)
     try:
         search_query, terms, total_results, articles = search_newsapi(full_text)
-    except NewsAPIError as exc:
-        app.logger.error("NewsAPI is required for analysis: %s", exc)
-        status_code = 503 if "not configured" in str(exc) else 502
-        return jsonify({"error": str(exc)}), status_code
+        news_search_available = True
+    except Exception as exc:
+        app.logger.exception(
+            "News evidence search failed; returning the text-model estimate (%s)",
+            type(exc).__name__,
+        )
+        total_results, articles = 0, []
+        news_search_available = False
 
-    fact_checks = search_fact_checks(full_text, terms)
+    try:
+        fact_checks = search_fact_checks(full_text, terms)
+    except Exception as exc:
+        app.logger.warning("Optional fact-check lookup failed (%s)", type(exc).__name__)
+        fact_checks = {"configured": bool(os.getenv("FACTCHECK_API_KEY", "").strip()), "available": False, "reviews": []}
     coverage = summarize_coverage(total_results, articles)
-    evidence_summary = coverage["summary"]
+    evidence_summary = coverage["summary"] if news_search_available else (
+        "News search is temporarily unavailable. This review is showing the text-model estimate only; "
+        "no article evidence was retrieved. Try again later to load source coverage."
+    )
     if fact_checks["reviews"]:
         evidence_summary += (
             f" {len(fact_checks['reviews'])} published fact-check review(s) may be relevant; "
@@ -419,6 +432,7 @@ def analyze():
             "search_query": search_query,
             "search_terms": terms,
             "total_results": total_results,
+            "news_search_available": news_search_available,
             "articles": articles,
             "coverage": coverage,
             "fact_checks": fact_checks,
