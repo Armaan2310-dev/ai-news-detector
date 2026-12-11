@@ -164,13 +164,23 @@
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ news: news, image: imageToSend })
       });
+      const contentType = response.headers.get("content-type") || "";
+      if (!contentType.toLowerCase().includes("application/json")) {
+        if (!response.ok) {
+          throw new Error(`The review service is temporarily unavailable (HTTP ${response.status}). Please try again shortly.`);
+        }
+        throw new Error("The review service returned an unexpected response. Refresh the page and try again.");
+      }
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "The evidence search could not be completed.");
       latestResult = data;
       renderResults(data);
     } catch (error) {
       resultsSection.hidden = true;
-      showError(error.message || "Unable to connect to the review service.");
+      const message = error instanceof TypeError
+        ? "Could not connect to the review service. Check your connection and try again."
+        : error.message || "Unable to connect to the review service.";
+      showError(message);
     } finally {
       setLoading(false);
     }

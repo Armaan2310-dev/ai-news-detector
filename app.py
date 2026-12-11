@@ -425,5 +425,16 @@ def request_too_large(_error):
     return jsonify({"error": "The request is too large. Images must be smaller than 5 MB."}), 413
 
 
+@app.errorhandler(500)
+def internal_server_error(error):
+    original = getattr(error, "original_exception", None)
+    if original:
+        app.logger.error(
+            "Unhandled error while processing request",
+            exc_info=(type(original), original, original.__traceback__),
+        )
+    return jsonify({"error": "The server could not complete the evidence review. Please try again shortly."}), 500
+
+
 if __name__ == "__main__":
     app.run(host="0.0.0.0", port=int(os.getenv("PORT", "5000")))
