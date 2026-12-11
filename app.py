@@ -318,18 +318,25 @@ def search_fact_checks(text, terms):
     return result
 
 
-def classifier_signal(text):
-    """Return a training-corpus pattern hint, never a truth verdict or probability."""
+def classifier_estimate(text):
+    """Return the legacy text model's class as a clearly labeled estimate."""
     if model is None or vectorizer is None:
         return None
     try:
         transformed = vectorizer.transform([text])
         prediction = int(model.predict(transformed)[0])
-        label = "real-labeled" if prediction == 1 else "fake-labeled"
-        return f"The wording resembles {label} training examples."
+        return "likely_real" if prediction == 1 else "likely_fake"
     except Exception:
         app.logger.exception("Secondary text-pattern signal failed")
         return None
+
+
+def classifier_signal(estimate):
+    if estimate == "likely_real":
+        return "The wording resembles real-labeled training examples."
+    if estimate == "likely_fake":
+        return "The wording resembles fake-labeled training examples."
+    return None
 
 
 def summarize_coverage(total_results, articles):
@@ -404,6 +411,7 @@ def analyze():
         )
     evidence_summary += " Related coverage is context, not proof of truth or falsity."
 
+    estimate = classifier_estimate(full_text)
     return jsonify(
         {
             "assessment": "inconclusive",
@@ -414,7 +422,8 @@ def analyze():
             "articles": articles,
             "coverage": coverage,
             "fact_checks": fact_checks,
-            "classifier_signal": classifier_signal(full_text),
+            "classifier_estimate": estimate,
+            "classifier_signal": classifier_signal(estimate),
             "ocr_text": extracted_text,
         }
     )

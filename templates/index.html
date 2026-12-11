@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="{{ url_for('static', filename='dashboard.css') }}?v=2" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='dashboard.css') }}?v=3" />
 </head>
 <body>
   <header class="topbar">
@@ -91,10 +91,10 @@
 
     <section class="results" id="result-card" aria-live="polite" aria-busy="false" hidden>
       <div class="results-heading"><div><p class="eyebrow">YOUR REVIEW</p><h2>Evidence snapshot</h2></div><span class="result-status" id="resultStatus">Complete</span></div>
-      <div class="assessment">
-        <div class="assessment-icon"><svg viewBox="0 0 24 24"><path d="M12 3 3.7 18a1.6 1.6 0 0 0 1.4 2.4h13.8a1.6 1.6 0 0 0 1.4-2.4L12 3z"/><path d="M12 9v4M12 16.5h.01"/></svg></div>
-        <div class="assessment-copy"><p class="eyebrow">AUTOMATED VERDICT</p><h3 id="verdictText">Inconclusive</h3><p id="evidenceSummary"></p></div>
-        <span class="verdict-pill">Human review needed</span>
+      <div class="assessment" id="assessmentCard" data-verdict="inconclusive">
+        <div class="assessment-icon"><svg viewBox="0 0 24 24"><path id="verdictIcon" d="M12 3 3.7 18a1.6 1.6 0 0 0 1.4 2.4h13.8a1.6 1.6 0 0 0 1.4-2.4L12 3zM12 9v4M12 16.5h.01"/></svg></div>
+        <div class="assessment-copy"><p class="eyebrow" id="verdictEyebrow">MODEL ESTIMATE</p><h3 id="verdictText">Inconclusive</h3><p id="evidenceSummary"></p></div>
+        <span class="verdict-pill" id="verdictPill">Human review needed</span>
       </div>
 
       <div class="signal-grid">
@@ -119,6 +119,6 @@
     <footer class="page-footer"><span>REKKOD AI</span><p>Evidence can inform a decision; it cannot replace careful source review.</p></footer>
   </main>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
-  <script src="{{ url_for('static', filename='dashboard.js') }}?v=3" defer></script>
+  <script src="{{ url_for('static', filename='dashboard.js') }}?v=4" defer></script>
 </body>
 </html>

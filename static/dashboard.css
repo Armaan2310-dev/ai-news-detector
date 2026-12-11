@@ -134,13 +134,22 @@ svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width:
 .results-heading .eyebrow { margin-bottom: 4px; }
 .results-heading h2 { font-size: 18px; }
 .result-status { padding: 6px 10px; border: 1px solid #315d51; border-radius: 100px; color: #8be0bb; background: #15352f; font-size: 10px; font-weight: 700; letter-spacing: .05em; }
-.assessment { display: flex; align-items: center; gap: 14px; padding: 20px 0 17px; }
+.assessment { display: flex; align-items: center; gap: 14px; margin: 17px 0 16px; padding: 16px; border: 1px solid #685336; border-radius: 14px; background: #211f22; }
 .assessment-icon { width: 45px; height: 45px; flex: 0 0 45px; display: grid; place-items: center; border: 1px solid #685336; border-radius: 14px; color: var(--amber); background: #30271b; }
+.assessment-icon svg { width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .assessment-copy { flex: 1; }
 .assessment-copy .eyebrow { margin-bottom: 4px; color: #c8a96d; }
 .assessment-copy h3 { margin: 0 0 4px; font: 700 20px Manrope, sans-serif; }
 .assessment-copy p:last-child { margin: 0; color: #abb7cb; font-size: 12px; line-height: 1.5; }
 .verdict-pill { align-self: flex-start; padding: 7px 10px; border: 1px solid #564a36; border-radius: 9px; color: #dfc48d; background: #2b251d; font-size: 10px; font-weight: 600; white-space: nowrap; }
+.assessment[data-verdict="likely_real"] { border-color: #287a5b; background: linear-gradient(110deg, #102b29, #142b2a 55%, #172436); }
+.assessment[data-verdict="likely_real"] .assessment-icon { border-color: #287a5b; color: #63e6a8; background: #143d34; }
+.assessment[data-verdict="likely_real"] .assessment-copy .eyebrow { color: #72dfaa; }
+.assessment[data-verdict="likely_real"] .verdict-pill { border-color: #287a5b; color: #8ce8b8; background: #15372f; }
+.assessment[data-verdict="likely_fake"] { border-color: #904258; background: linear-gradient(110deg, #351c2a, #291c2a 55%, #172436); }
+.assessment[data-verdict="likely_fake"] .assessment-icon { border-color: #904258; color: #ff879b; background: #46202f; }
+.assessment[data-verdict="likely_fake"] .assessment-copy .eyebrow { color: #ff9bac; }
+.assessment[data-verdict="likely_fake"] .verdict-pill { border-color: #904258; color: #ffadbb; background: #3d202d; }
 .signal-grid { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 9px; }
 .signal-card { min-height: 91px; padding: 12px 14px; display: grid; align-content: center; gap: 3px; border: 1px solid #26344b; border-radius: 12px; background: #0d1523; }
 .signal-card span { color: #8795aa; font-size: 10px; }

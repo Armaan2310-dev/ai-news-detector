@@ -284,9 +284,25 @@
     const articles = Array.isArray(data.articles) ? data.articles : [];
     const factChecks = data.fact_checks || { configured: false, available: false, reviews: [] };
     const reviews = Array.isArray(factChecks.reviews) ? factChecks.reviews : [];
-
-    document.getElementById("verdictText").textContent = "Inconclusive";
-    document.getElementById("evidenceSummary").textContent = data.evidence_summary || "Review the sources below before drawing a conclusion.";
+    const estimate = data.classifier_estimate;
+    const assessmentCard = document.getElementById("assessmentCard");
+    const verdictText = document.getElementById("verdictText");
+    const verdictIcon = document.getElementById("verdictIcon");
+    const verdictPill = document.getElementById("verdictPill");
+    const estimateLabels = {
+      likely_real: { title: "Likely real", icon: "M5 12.5 9.2 17 19 7", pill: "Text model estimate" },
+      likely_fake: { title: "Likely fake", icon: "M6 6 18 18M18 6 6 18", pill: "Text model estimate" }
+    };
+    const selectedEstimate = estimateLabels[estimate];
+    assessmentCard.dataset.verdict = selectedEstimate ? estimate : "inconclusive";
+    verdictText.textContent = selectedEstimate ? selectedEstimate.title : "Inconclusive";
+    verdictIcon.setAttribute("d", selectedEstimate ? selectedEstimate.icon : "M12 3 3.7 18a1.6 1.6 0 0 0 1.4 2.4h13.8a1.6 1.6 0 0 0 1.4-2.4L12 3zM12 9v4M12 16.5h.01");
+    document.getElementById("verdictEyebrow").textContent = selectedEstimate ? "TEXT MODEL ESTIMATE" : "EVIDENCE REVIEW";
+    verdictPill.textContent = selectedEstimate ? selectedEstimate.pill : "Human review needed";
+    const evidenceSummary = data.evidence_summary || "Review the sources below before drawing a conclusion.";
+    document.getElementById("evidenceSummary").textContent = selectedEstimate
+      ? "A wording-based model estimates this claim is " + (estimate === "likely_real" ? "likely real. " : "likely fake. ") + "This is not a confirmed fact-check. " + evidenceSummary
+      : evidenceSummary;
     document.getElementById("totalMatches").textContent = (Number(data.total_results) || 0).toLocaleString();
     document.getElementById("publisherCount").textContent = String(Number(coverage.publisher_count) || 0);
     document.getElementById("recentCoverage").textContent = String(Number(coverage.recent_count) || 0);
@@ -354,7 +370,7 @@
     const summary = [
       "News evidence review",
       "Input: " + latestQuery,
-      "Assessment: Inconclusive",
+      "Assessment: " + (latestResult.classifier_estimate === "likely_real" ? "Likely real (text model estimate)" : latestResult.classifier_estimate === "likely_fake" ? "Likely fake (text model estimate)" : "Inconclusive"),
       latestResult.evidence_summary || "",
       ratings ? "Published fact-check reviews:\n" + ratings : ""
     ].filter(Boolean).join("\n");
